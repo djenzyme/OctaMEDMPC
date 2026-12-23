@@ -1,0 +1,110 @@
+
+=== SDL2: KMSDRM, GLES and ALSA only, using the MPC's own GPU and sound libraries at run time
+Note: switching to '5d249570393f7a37e037abf22cd6012a4cc56a71'.
+
+You are in 'detached HEAD' state. You can look around, make experimental
+changes and commit them, and you can discard any commits you make in this
+state without impacting any branches by switching back to a branch.
+
+If you want to create a new branch to retain commits you create, you may
+do so (now or later) by using -c with the switch command. Example:
+
+  git switch -c <new-branch-name>
+
+Or undo this operation with:
+
+  git switch -
+
+Turn off this advice by setting config variable advice.detachedHead to false
+
+-- Performing Test HAVE_OPENGLES_V1
+-- Performing Test HAVE_OPENGLES_V1 - Success
+-- Performing Test HAVE_OPENGLES_V2
+-- Performing Test HAVE_OPENGLES_V2 - Success
+--   SDL_ALSA                    (Wanted: ON): ON
+--   SDL_KMSDRM                  (Wanted: ON): ON
+--   SDL_KMSDRM_SHARED           (Wanted: ON): ON
+--   SDL_OPENGLES                (Wanted: ON): ON
+Note: switching to 'c1bf2245b0ba63a25afe2f8574d305feca25af77'.
+
+You are in 'detached HEAD' state. You can look around, make experimental
+changes and commit them, and you can discard any commits you make in this
+state without impacting any branches by switching back to a branch.
+
+If you want to create a new branch to retain commits you create, you may
+do so (now or later) by using -c with the switch command. Example:
+
+  git switch -c <new-branch-name>
+
+Or undo this operation with:
+
+  git switch -
+
+Turn off this advice by setting config variable advice.detachedHead to false
+
+Note: switching to '2a891473eaf05ba1707a4b7913e6c4db7de7458a'.
+
+You are in 'detached HEAD' state. You can look around, make experimental
+changes and commit them, and you can discard any commits you make in this
+state without impacting any branches by switching back to a branch.
+
+If you want to create a new branch to retain commits you create, you may
+do so (now or later) by using -c with the switch command. Example:
+
+  git switch -c <new-branch-name>
+
+Or undo this operation with:
+
+  git switch -
+
+Turn off this advice by setting config variable advice.detachedHead to false
+
+
+=== Amiberry-Lite 691aa6608c8e5c47f6e3ebf98bd79fa5a3276fef with the MPC changes
+Using libguisan for GUI
+-- Found ALSA: /usr/lib/aarch64-linux-gnu/libasound.so (found version "1.2.8") 
+
+=== helpers
+
+=== package
+bundled libFLAC.so.12
+bundled libogg.so.0
+bundled libpng16.so.16
+bundled libz.so.1
+bundled libSDL2-2.0.so.0
+bundled libSDL2_image-2.0.so.0
+bundled libSDL2_ttf-2.0.so.0
+
+=== checks
+/__w/_temp/pkg/Launchers/OctaMED/bin/amiberry-lite: ELF 64-bit LSB executable, ARM aarch64, version 1 (SYSV), dynamically linked, interpreter /lib/ld-linux-aarch64.so.1, BuildID[sha1]=46cf4d864fe3d564d708e354c7495b801b16872d, for GNU/Linux 3.7.0, stripped
+newest needed: GLIBC_2.34 (MPC has 2.39)
+newest needed: GLIBCXX_3.4.29 (MPC has 3.4.32)
+19M	/__w/_temp/pkg/Launchers/OctaMED
+OctaMED launch Wed Dec 23 12:07:00 UTC 2026
+ROM: 
+PROBLEM: Kickstart ROM needed Copy your Kickstart 3.1 ROM for the A1200 (512 KB, name ending in .rom) to the OctaMED folder at the top of the SD card.
+restarting MPC software
+run 1: status 0, picture aros.bmp 
+run 2: status 0, picture aros.bmp 
+run 3: status 0, picture aros.bmp 
+run 4: status 0, picture aros.bmp 
+run 5: status 0, picture aros.bmp 
+run 6: status 0, picture aros.bmp 
+run 7: status 0, picture aros.bmp 
+run 8: status 0, picture aros.bmp 
+run 9: status 0, picture aros.bmp 
+run 10: status 0, picture aros.bmp 
+run 11: status 0, picture aros.bmp 
+run 12: status 0, picture aros.bmp 
+run 13: status 0, picture aros.bmp 
+run 14: status 0, picture aros.bmp 
+run 15: status 0, picture aros.bmp 
+run 16: status 0, picture aros.bmp 
+run 17: status 0, picture aros.bmp 
+run 18: status 0, picture aros.bmp 
+run 19: status 0, picture aros.bmp 
+run 20: status 0, picture aros.bmp 
+MPC: heap at 0x10c7d000, 1 restarts
+MPC: cannot open the ALSA sequencer: no pads, buttons or MIDI
+MPC: screen 1024x768, rotation 270, landscape 768x1024
+smoke test passed
