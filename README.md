@@ -2,7 +2,7 @@
 
 Runs OctaMED v4 full screen on the MPC Live III (MPC 3.11 or later, 64-bit), inside an emulated Amiga 1200, with touch,
 an on-screen Amiga keyboard, and the MPC's pads and buttons. Confirmed on an MPC Live III: picture, touch, pads,
-buttons, sound, loading, saving and the disk menu. MIDI in OctaMED was repaired in v0.3 and has only been tested on a PC.
+buttons, sound, loading, saving, the disk menu and MIDI input from a USB keyboard.
 
 You need two files of your own. They are not included, here or in the releases:
 
@@ -68,7 +68,8 @@ into 09xx, which means something else. To correct a mod: PLAY panel, tap SPD so 
 arrows beside the short slider, and change every 09xx with xx of 20 or more to 0Fxx (for example 09A0 to 0FA0). Set the left-hand number
 to the mod's tempo (125 if it doesn't start with a tempo command). Then save it as an OctaMED song.
 
-Settings are at the top of `Launchers/OctaMED/run.sh`. Log files are on in v0.x: `Launchers/OctaMED/logs/`.
+Settings are at the top of `Launchers/OctaMED/run.sh`. Log files are off; `LOGS=1` there writes them to
+`Launchers/OctaMED/logs/`.
 
 ## How it works
 

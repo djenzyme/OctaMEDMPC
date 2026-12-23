@@ -19,7 +19,7 @@ SOUND_BUFFER=4096   # smaller = quicker response, larger = safer (1024 to 16384)
 SEPARATION=7        # stereo: 10 = hard left/right like a real Amiga, 0 = mono
 EXIT_NOTE=0x51      # STOP button
 EXIT_HOLD_MS=1000
-LOGS=1              # 1 = write logs/ in this folder (troubleshooting); 0 = no logs, to spare the SD card
+LOGS=0              # 1 = write logs/ in this folder (troubleshooting); 0 = no logs, to spare the SD card
 # -------------------------------------------------------------------------------------------------
 
 D="${AZ0X_SCRIPT_SRCDIR:-$(cd "$(dirname "$0")" && pwd)}"
