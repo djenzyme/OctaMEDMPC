@@ -71,7 +71,8 @@ is missing; `mpc/mpc-exit-button.c` watches STOP; `ci/smoke-test.sh` starts the 
 Two things that make OctaMED fail now and then elsewhere are dealt with:
 
 - Started directly from a start-up script on a fast emulated Amiga, OctaMED often ends without a message. It is started with `run`.
-- Amiberry-Lite maps the Amiga's memory over its own heap on some starts (fixed address, no check). See `main()` and
+- Amiberry-Lite maps the Amiga's memory over its own heap on some starts (fixed address, no check). It now starts again until the
+  heap is out of the way. See `main()` and
   `alloc_AmigaMem()` in the patch.
 
 To release: change `mpc/VERSION` and push to `main`.

@@ -1,6 +1,6 @@
 #!/bin/bash
 # Starts the packaged launcher with a pretend SD card, no screen and no Amiga files: once without a ROM (message
-# screen), then the emulator itself with its built-in free AROS ROM, 5 times.   usage: ci/smoke-test.sh <package dir> <folder with aros-*.bin>
+# screen), then the emulator itself with its built-in free AROS ROM, 20 times.   usage: ci/smoke-test.sh <package dir> <folder with aros-*.bin>
 set -uo pipefail
 PKG=$(realpath "$1")
 AROS=$(realpath "$2")
@@ -17,7 +17,7 @@ grep -q "PROBLEM: Kickstart ROM needed" "$L/logs/launch.txt" || { echo "FAIL: no
 [ "$(cat "$W/systemctl.log")" = "$(printf 'systemctl stop acvs\nsystemctl start acvs')" ] || { echo "FAIL: MPC software not restarted"; exit 1; }
 [ -e /tmp/octamed.lock ] && { echo "FAIL: lock left behind"; exit 1; }
 
-printf '6000 shot aros\n6500 quit\n' > "$W/steps"
+printf '4000 shot aros\n4300 quit\n' > "$W/steps"
 cat > "$W/t.uae" <<EOF
 kickstart_rom_file=:AROS
 chipset=aga
@@ -37,7 +37,7 @@ use_gui=no
 filesystem2=rw,DH0:T:$W/disk,10
 EOF
 export LD_LIBRARY_PATH="$L/lib" HOME="$W/home" AMIBERRY_DATA_DIR="$L/data/" MPC_FONT="$L/data/AmigaTopaz.ttf" MPC_TEST="$W/steps" MPC_SHOTS="$W/shots" MPC_ROTATION=270
-for i in 1 2 3 4 5; do
+for i in $(seq 20); do
 	rm -f "$W/shots/"*
 	timeout -k 2 40 "$L/bin/amiberry-lite" --log -G -f "$W/t.uae" > "$W/log" 2>&1
 	r=$?

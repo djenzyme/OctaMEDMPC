@@ -55,7 +55,7 @@ index 38ddd76..8ffafd5 100644
  #define MOUSEEDGE_RANGE 100
  #define MOUSEEDGE_TIME 2
 diff --git a/src/osdep/amiberry.cpp b/src/osdep/amiberry.cpp
-index 56ff8cc..676b857 100644
+index 56ff8cc..fc85fb3 100644
 --- a/src/osdep/amiberry.cpp
 +++ b/src/osdep/amiberry.cpp
 @@ -18,6 +18,11 @@
@@ -102,17 +102,25 @@ index 56ff8cc..676b857 100644
  	// homebrew installs in different locations on OSX Intel vs OSX Apple Silicon
  #if defined (__MACH__) && defined (__arm64__)	
  	std::string wget_path = "/opt/homebrew/bin/wget";
-@@ -5785,6 +5801,14 @@ static void makeverstr(TCHAR* s)
+@@ -5785,6 +5801,22 @@ static void makeverstr(TCHAR* s)
  
  int main(int argc, char* argv[])
  {
 +#ifdef MPC
-+	// alloc_AmigaMem() maps the Amiga's memory at a fixed low address (0x20000000 and up). This program is
-+	// not position independent, so with address randomisation its heap can start anywhere in the first
-+	// gigabyte and is then wiped now and then. Without it, the heap always lies below.
++	// alloc_AmigaMem() maps the Amiga's memory at fixed low addresses (0x20000000 to about 0xB0000000). This
++	// program is not position independent, so with address randomisation its heap can start in there and is
++	// then wiped. Start again without randomisation; where that is not allowed, until the heap lies elsewhere.
 +	const int persona = personality(0xffffffff);
-+	if (persona != -1 && !(persona & ADDR_NO_RANDOMIZE) && personality(persona | ADDR_NO_RANDOMIZE) != -1)
++	if (persona != -1 && !(persona & ADDR_NO_RANDOMIZE) && !getenv("MPC_NO_PERSONALITY") && personality(persona | ADDR_NO_RANDOMIZE) != -1)
 +		execv("/proc/self/exe", argv);
++	const auto heap = reinterpret_cast<uintptr_t>(sbrk(0));
++	const char* triedText = getenv("MPC_STARTS");
++	const int tried = triedText ? atoi(triedText) : 0;
++	if (heap > 0x1C000000 && heap < 0xB0000000 && tried < 200) {	// 64 MB to grow in before the memory is mapped
++		setenv("MPC_STARTS", std::to_string(tried + 1).c_str(), 1);
++		execv("/proc/self/exe", argv);
++	}
++	fprintf(stderr, "MPC: heap at %p, %d restarts\n", reinterpret_cast<void*>(heap), tried);
 +#endif
  	makeverstr(VersionStr);
  
