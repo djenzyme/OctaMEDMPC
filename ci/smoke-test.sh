@@ -10,6 +10,8 @@ printf '#!/bin/sh\necho "systemctl $*" >> %s/systemctl.log\n' "$W" > "$W/fake/sy
 cp -r "$PKG" "$W/card"
 mkdir -p "$W/home/Amiberry-Lite/roms"; cp "$AROS"/aros-*.bin "$W/home/Amiberry-Lite/roms/"
 L="$W/card/Launchers/OctaMED"
+grep -q '^LOGS=0' "$L/run.sh" || { echo "FAIL: log files should be off in a release"; exit 1; }
+sed -i 's/^LOGS=0/LOGS=1/' "$L/run.sh"   # only in this copy: the test reads them
 export PATH="$W/fake:$PATH" SDL_VIDEODRIVER=offscreen SDL_RENDER_DRIVER=software SDL_AUDIODRIVER=dummy
 AZ0X_SCRIPT_SRCDIR="$L" timeout -k 2 40 sh "$L/run.sh"
 cat "$L/logs/launch.txt"
