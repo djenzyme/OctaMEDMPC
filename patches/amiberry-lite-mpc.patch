@@ -126,10 +126,10 @@ index 56ff8cc..fc85fb3 100644
  
  	for (auto i = 1; i < argc; i++) {
 diff --git a/src/osdep/amiberry_gfx.cpp b/src/osdep/amiberry_gfx.cpp
-index 317e3f8..54392da 100644
+index 317e3f8..4e77169 100644
 --- a/src/osdep/amiberry_gfx.cpp
 +++ b/src/osdep/amiberry_gfx.cpp
-@@ -25,10 +25,13 @@
+@@ -25,6 +25,9 @@
  #include "drawing.h"
  #include "picasso96.h"
  #include "gui.h"
@@ -139,11 +139,6 @@ index 317e3f8..54392da 100644
  #include "amiberry_gfx.h"
  #include "sounddep/sound.h"
  #include "inputdevice.h"
--#ifdef WITH_MIDI
-+#ifdef USE_PORTMIDI
- #include "midi.h"
- #endif
- #include "gui.h"
 @@ -305,6 +308,11 @@ static void SDL2_init()
  		mode |= SDL_WINDOW_OPENGL;
  #endif
@@ -240,9 +235,18 @@ index f9fe257..b72f725 100644
  #include "midi.h"
  #include "options.h"
 diff --git a/src/osdep/sysconfig.h b/src/osdep/sysconfig.h
-index 8d3b8a4..832720e 100644
+index 8d3b8a4..a57022e 100644
 --- a/src/osdep/sysconfig.h
 +++ b/src/osdep/sysconfig.h
+@@ -47,7 +47,7 @@
+ //#define PARALLEL_DIRECT /* direct parallel port emulation */
+ 
+ // We define this externally in Amiberry
+-#ifdef USE_LIBSERIALPORT
++#if defined(USE_LIBSERIALPORT) || defined(MPC)	// MPC: only used for MIDI
+ #define SERIAL_PORT  /* serial port emulation */
+ #endif
+ 
 @@ -118,7 +118,7 @@
  
  // We define this externally in Amiberry

@@ -1,9 +1,8 @@
-New: a floppy drive (DF0:) and a disk menu.
+MIDI now really reaches OctaMED, in and out. In v0.1 and v0.2 a MIDI keyboard only worked as Amiga key presses, and nothing was sent out.
 
-- Copy your disk images (`.adf`, `.adz`, `.dms`) to `OctaMED/Disks` on the SD card.
-- SHIFT + LOAD, or Disk on the on-screen keyboard, lists them. Tap one, wait for "Disk ready", then choose `DF0:` in the FILES panel.
+- MIDI panel: MIDI ACTIVE and INPUT on, READ: VOLUME for velocity. OctaMED uses velocity when it records a note, not when you just try one.
+- MIDI CH 1-16 sends an instrument's notes to MIDI OUT; NO MIDI plays its sample.
+- The README explains how to correct the tempo of ProTracker mods.
 
-Update: unzip over the old version. Your songs, ROM and OctaMED files stay as they are.
-New here: see the README. You need your own Kickstart 3.1 (A1200) ROM and OctaMED v4 disk image; none are included.
-
-Also fixed: a possible crash at start-up when the system does not allow address randomisation to be switched off.
+Update: unzip over the old version. Your songs, disks, ROM and OctaMED files stay as they are.
+New here: you need your own Kickstart 3.1 (A1200) ROM and OctaMED v4 disk image; none are included.

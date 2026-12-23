@@ -1097,7 +1097,7 @@ static void sendMidiByte(uint8_t) {}
 #endif
 
 // ------------------------------------------------------------------------------------------------
-// Test steps: "<ms> tap X Y | down X Y | move X Y | up | two | button N | hold N | release N | pad N 0/1 | shot NAME | quit"
+// Test steps: "<ms> tap X Y | down X Y | move X Y | up | two | button N | hold N | release N | pad N 0/1 | midi 90 3c 7f | shot NAME | quit"
 // ------------------------------------------------------------------------------------------------
 
 static void runTest()
@@ -1141,6 +1141,15 @@ static void runTest()
 		else if (c == "hold") mpcButton(static_cast<int>(strtol(arg, nullptr, 0)), true);
 		else if (c == "release") mpcButton(static_cast<int>(strtol(arg, nullptr, 0)), false);
 		else if (c == "pad") noteKey(static_cast<int>(x), y != 0);
+		else if (c == "midi")	// three hex bytes, as if from a keyboard
+		{
+			unsigned m[3] = {};
+			sscanf(line, "%*d %*s %x %x %x", &m[0], &m[1], &m[2]);
+			const uint8_t bytes[3] = { static_cast<uint8_t>(m[0]), static_cast<uint8_t>(m[1]), static_cast<uint8_t>(m[2]) };
+			if (serialMidi)
+				toAmiga(bytes, 3);
+			fprintf(stderr, "MPC: test MIDI %02x %02x %02x, Amiga MIDI %s\n", m[0], m[1], m[2], serialMidi ? "on" : "off");
+		}
 		else if (c == "wheel") wheel(static_cast<int>(x));
 		else if (c == "shot") wantShot = arg;
 		else if (c == "quit") quitNow();
@@ -1272,7 +1281,13 @@ void midi_close()
 	mpc::serialIn.clear();
 }
 
-void midi_send_byte(uint8_t b) { mpc::sendMidiByte(b); }
+void midi_send_byte(uint8_t b)
+{
+	static const bool show = getenv("MPC_TEST") != nullptr;
+	if (show)
+		fprintf(stderr, "MPC: test MIDI out %02x\n", b);
+	mpc::sendMidiByte(b);
+}
 
 int midi_has_byte()
 {
@@ -1289,6 +1304,8 @@ int midi_recv_byte(uint8_t* b)
 	mpc::serialIn.pop_front();
 	return 1;
 }
+void Midi_Reopen() {}	// the connection to the MPC's ports is always there
+
 int Midi_Parse(midi_direction_e direction, uint8_t* c)
 {
 	if (direction == midi_input)
