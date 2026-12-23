@@ -1,0 +1,296 @@
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index c7882ee..131e708 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -59,6 +59,7 @@ option(WITH_LTO          "Enable Link Time Optimization" OFF)
+ option(WITH_PGO_GENERATE "Generate profile data for Profile-Guided Optimization" OFF)
+ option(WITH_PGO_USE      "Use profile data for Profile-Guided Optimization" OFF)
+ option(WITH_OPTIMIZE     "Enable GCC native CPU optimizations" OFF)
++option(MPC              "Akai MPC Live III: touch, on-screen keyboard, pads, buttons, MIDI" OFF)
+ option(USE_IMGUI         "Use ImGui for the GUI" OFF)
+ set(PGO_PROFILE_DIR "" CACHE PATH "Directory containing Profile-Guided Optimization data")
+ 
+diff --git a/cmake/Dependencies.cmake b/cmake/Dependencies.cmake
+index d6feb40..95b51e8 100644
+--- a/cmake/Dependencies.cmake
++++ b/cmake/Dependencies.cmake
+@@ -103,6 +103,16 @@ endif()
+ get_target_property(SDL2_INCLUDE_DIRS SDL2::SDL2 INTERFACE_INCLUDE_DIRECTORIES)
+ target_include_directories(${PROJECT_NAME} PRIVATE ${SDL2_INCLUDE_DIRS} ${SDL2_IMAGE_INCLUDE_DIR} ${SDL2_TTF_INCLUDE_DIR})
+ 
++if(MPC)
++    target_sources(${PROJECT_NAME} PRIVATE src/osdep/mpc/mpc_platform.cpp)
++    target_compile_definitions(${PROJECT_NAME} PRIVATE MPC)
++    find_package(ALSA)
++    if(ALSA_FOUND)
++        target_compile_definitions(${PROJECT_NAME} PRIVATE MPC_HAVE_ALSA)
++        target_link_libraries(${PROJECT_NAME} PRIVATE ALSA::ALSA)
++    endif()
++endif()
++
+ set(libmt32emu_SHARED FALSE)
+ add_subdirectory(external/mt32emu)
+ add_subdirectory(external/lhasa)
+diff --git a/src/inputdevice.cpp b/src/inputdevice.cpp
+index 38ddd76..8ffafd5 100644
+--- a/src/inputdevice.cpp
++++ b/src/inputdevice.cpp
+@@ -3233,6 +3233,18 @@ static void mousehack_helper (uae_u32 buttonmask)
+ 	inputdevice_mh_abs(x, y, buttonmask);
+ }
+ 
++#ifdef MPC
++// Absolute pointer position in picture-buffer pixels, and the buttons (bit 0 left, bit 1 right)
++void mpc_set_pointer(int x, int y, unsigned int buttons)
++{
++	lastmx = x;
++	lastmy = y;
++	if (quit_program || adisplays[0].gfxvidinfo.outbuffer == NULL)
++		return;
++	inputdevice_mh_abs (coord_native_to_amiga_x (x + 2), coord_native_to_amiga_y (y + 1) * 2, buttons);
++}
++#endif
++
+ static int mouseedge_x, mouseedge_y, mouseedge_time;
+ #define MOUSEEDGE_RANGE 100
+ #define MOUSEEDGE_TIME 2
+diff --git a/src/osdep/amiberry.cpp b/src/osdep/amiberry.cpp
+index 56ff8cc..676b857 100644
+--- a/src/osdep/amiberry.cpp
++++ b/src/osdep/amiberry.cpp
+@@ -18,6 +18,11 @@
+ #include <fstream>
+ #include <filesystem>
+ 
++#ifdef MPC
++#include <sys/personality.h>
++#include <unistd.h>
++#include "mpc/mpc_platform.h"
++#endif
+ #include "sysdeps.h"
+ #include "options.h"
+ #include "audio.h"
+@@ -1981,6 +1986,10 @@ static void handle_drop_file_event(const SDL_Event& event)
+ static void process_event(const SDL_Event& event)
+ {
+ 	AmigaMonitor* mon = &AMonitors[0];
++#ifdef MPC
++	if (mpc::handle_event(event))
++		return;
++#endif
+ 
+ 	// Handle window events
+ 	if (event.type == SDL_WINDOWEVENT && SDL_GetWindowFromID(event.window.windowID) == mon->amiga_window)
+@@ -2094,6 +2103,10 @@ int handle_msgpump(bool vblank)
+ 	auto got_event = 0;
+ 	SDL_Event event;
+ 
++#ifdef MPC
++	mpc::start();
++	mpc::tick();
++#endif
+ 	while (SDL_PollEvent(&event))
+ 	{
+ 		got_event = 1;
+@@ -4033,6 +4046,9 @@ bool file_exists(const std::string& file)
+ 
+ bool download_file(const std::string& source, const std::string& destination, bool keep_backup)
+ {
++#ifdef MPC
++	return false; // never goes online on the MPC
++#endif
+ 	// homebrew installs in different locations on OSX Intel vs OSX Apple Silicon
+ #if defined (__MACH__) && defined (__arm64__)	
+ 	std::string wget_path = "/opt/homebrew/bin/wget";
+@@ -5785,6 +5801,14 @@ static void makeverstr(TCHAR* s)
+ 
+ int main(int argc, char* argv[])
+ {
++#ifdef MPC
++	// alloc_AmigaMem() maps the Amiga's memory at a fixed low address (0x20000000 and up). This program is
++	// not position independent, so with address randomisation its heap can start anywhere in the first
++	// gigabyte and is then wiped now and then. Without it, the heap always lies below.
++	const int persona = personality(0xffffffff);
++	if (persona != -1 && !(persona & ADDR_NO_RANDOMIZE) && personality(persona | ADDR_NO_RANDOMIZE) != -1)
++		execv("/proc/self/exe", argv);
++#endif
+ 	makeverstr(VersionStr);
+ 
+ 	for (auto i = 1; i < argc; i++) {
+diff --git a/src/osdep/amiberry_gfx.cpp b/src/osdep/amiberry_gfx.cpp
+index 317e3f8..54392da 100644
+--- a/src/osdep/amiberry_gfx.cpp
++++ b/src/osdep/amiberry_gfx.cpp
+@@ -25,10 +25,13 @@
+ #include "drawing.h"
+ #include "picasso96.h"
+ #include "gui.h"
++#ifdef MPC
++#include "mpc/mpc_platform.h"
++#endif
+ #include "amiberry_gfx.h"
+ #include "sounddep/sound.h"
+ #include "inputdevice.h"
+-#ifdef WITH_MIDI
++#ifdef USE_PORTMIDI
+ #include "midi.h"
+ #endif
+ #include "gui.h"
+@@ -305,6 +308,11 @@ static void SDL2_init()
+ 		mode |= SDL_WINDOW_OPENGL;
+ #endif
+ 
++#ifdef MPC
++		SDL_DisplayMode panel = {};
++		SDL_GetDesktopDisplayMode(0, &panel);
++		mon->amiga_window = SDL_CreateWindow("OctaMED", 0, 0, panel.w, panel.h, mode | SDL_WINDOW_FULLSCREEN_DESKTOP);
++#else
+ 		if (amiberry_options.rotation_angle == 0 || amiberry_options.rotation_angle == 180)
+ 		{
+ 			mon->amiga_window = SDL_CreateWindow("Amiberry",
+@@ -323,6 +331,7 @@ static void SDL2_init()
+ 				800,
+ 				mode);
+ 		}
++#endif
+ 		check_error_sdl(mon->amiga_window == nullptr, "Unable to create window:");
+ 
+ 		auto* const icon_surface = IMG_Load(prefix_with_data_path("amiberry.png").c_str());
+@@ -479,6 +488,10 @@ static bool SDL2_renderframe(const int monid, int mode, int immediate)
+ 		mutable_mon->dirty_rects.clear();
+ 		mutable_mon->full_render_needed = false;
+ 
++#ifdef MPC
++		mpc::present(mon->amiga_window, mon->amiga_renderer, amiga_texture, amiga_surface->w, amiga_surface->h);
++		return true;
++#endif
+ 		SDL_RenderCopyEx(mon->amiga_renderer, amiga_texture, &crop_rect, &render_quad, amiberry_options.rotation_angle, nullptr, SDL_FLIP_NONE);
+ 		if (vkbd_allowed(monid))
+ 		{
+diff --git a/src/osdep/amiberry_mem.cpp b/src/osdep/amiberry_mem.cpp
+index 49eb6e3..7d19460 100644
+--- a/src/osdep/amiberry_mem.cpp
++++ b/src/osdep/amiberry_mem.cpp
+@@ -76,6 +76,12 @@ bool can_have_1gb()
+ #endif
+ }
+ 
++#ifdef MPC	// never on top of something else: fail instead
++#define FIXED_FLAGS MAP_FIXED_NOREPLACE
++#else
++#define FIXED_FLAGS MAP_FIXED
++#endif
++
+ void alloc_AmigaMem(void)
+ {
+ 	free_AmigaMem();
+@@ -89,7 +95,7 @@ void alloc_AmigaMem(void)
+ #ifdef AMIBERRY
+ 	// address returned by valloc() too high for later mmap() calls. Use mmap() also for first area.
+ 	regs.natmem_offset = static_cast<uae_u8*>(mmap(reinterpret_cast<void *>(0x20000000), natmem_size + BARRIER,
+-	                                               PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_FIXED, -1, 0));
++	                                               PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS | FIXED_FLAGS, -1, 0));
+ #else
+ 	regs.natmem_offset = (uae_u8*)valloc(natmem_size + BARRIER);
+ #endif
+@@ -99,13 +105,13 @@ void alloc_AmigaMem(void)
+ 	else
+ 		max_z3fastmem = 512 * 1024 * 1024;
+ 
+-	if (!regs.natmem_offset)
++	if (!regs.natmem_offset || regs.natmem_offset == MAP_FAILED)
+ 	{
+ 		write_log("Can't allocate 16M of virtual address space!?\n");
+ 		abort();
+ 	}
+ 	additional_mem = static_cast<uae_u8*>(mmap(regs.natmem_offset + Z3BASE_REAL, ADDITIONAL_MEMSIZE + BARRIER,
+-	                                           PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_FIXED, -1, 0));
++	                                           PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS | FIXED_FLAGS, -1, 0));
+ 	if (additional_mem != MAP_FAILED)
+ 	{
+ 		// Allocation successful -> we can use natmem_offset for entire memory access at real address
+@@ -124,7 +130,7 @@ void alloc_AmigaMem(void)
+ 	}
+ 
+ 	additional_mem = static_cast<uae_u8*>(mmap(regs.natmem_offset + Z3BASE_UAE, ADDITIONAL_MEMSIZE + BARRIER,
+-	                                           PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_FIXED, -1, 0));
++	                                           PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS | FIXED_FLAGS, -1, 0));
+ 	if (additional_mem != MAP_FAILED)
+ 	{
+ 		// Allocation successful -> we can use natmem_offset for entire memory access at fake address
+diff --git a/src/osdep/midi.cpp b/src/osdep/midi.cpp
+index f9fe257..b72f725 100644
+--- a/src/osdep/midi.cpp
++++ b/src/osdep/midi.cpp
+@@ -10,7 +10,7 @@
+ #include "sysdeps.h"
+ #include "thread.h"
+ 
+-#ifdef WITH_MIDI
++#if defined(WITH_MIDI) && !defined(MPC) // MPC: osdep/mpc/mpc_platform.cpp
+ 
+ #include "midi.h"
+ #include "options.h"
+diff --git a/src/osdep/sysconfig.h b/src/osdep/sysconfig.h
+index 8d3b8a4..832720e 100644
+--- a/src/osdep/sysconfig.h
++++ b/src/osdep/sysconfig.h
+@@ -118,7 +118,7 @@
+ 
+ // We define this externally in Amiberry
+ // Use portmidi library for MIDI devices
+-#ifdef USE_PORTMIDI
++#if defined(USE_PORTMIDI) || defined(MPC)
+ #define WITH_MIDI
+ #endif
+ 
+diff --git a/src/parser.cpp b/src/parser.cpp
+index 63e368e..d940d23 100644
+--- a/src/parser.cpp
++++ b/src/parser.cpp
+@@ -46,7 +46,7 @@
+ #include <netdb.h>
+ #endif
+ 
+-#ifdef WITH_MIDI
++#ifdef USE_PORTMIDI
+ #include "portmidi.h"
+ #endif
+ #ifdef WITH_MIDIEMU
+@@ -717,7 +717,11 @@ int enummidiports (void)
+ {
+ 	int total = 0;
+ 
+-#ifdef WITH_MIDI
++#ifdef MPC
++	midi_in_ports.emplace_back("MPC");
++	midi_out_ports.emplace_back("MPC");
++	total += 2;
++#elif defined(WITH_MIDI)
+ 	total = Pm_CountDevices();
+ 	write_log(_T("MIDI: found devices: %d\n"), total);
+ 	for(int i=0; i<total; i++) {
+diff --git a/src/sounddep/sound.cpp b/src/sounddep/sound.cpp
+index ee83bde..4a71f96 100644
+--- a/src/sounddep/sound.cpp
++++ b/src/sounddep/sound.cpp
+@@ -646,6 +646,19 @@ static void send_sound(struct sound_data* sd, uae_u16* sndbuffer)
+ 			p[i] = p[i] * sd->softvolume / 32768;
+ 		}
+ 	}
++#ifdef MPC
++	// Remove the constant level Paula holds when a sample stops, as the capacitors in a real Amiga do (about 5 Hz)
++	if (sd->channels == 2) {
++		static float level[2];
++		auto* q = reinterpret_cast<uae_s16*>(sndbuffer);
++		for (auto i = 0; i < sd->sndbufsize / 2; i++) {
++			float& l = level[i & 1];
++			const float in = q[i];
++			l += (in - l) * 0.0007f;
++			q[i] = static_cast<uae_s16>(std::max(-32768.0f, std::min(32767.0f, in - l)));
++		}
++	}
++#endif
+ 	finish_sound_buffer_sdl2(sd, sndbuffer);
+ }
+ 

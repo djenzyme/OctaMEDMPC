@@ -1,0 +1,7 @@
+Copy these two files of your own into this folder:
+
+1. Kickstart 3.1 ROM for the Amiga 1200 (40.68, 512 KB), any name ending in .rom
+2. OctaMED v4 disk image, any name ending in .adf
+
+The launcher picks the right ROM if there are several, and unpacks the disk here the first time.
+Songs/ and Samples/ are for your own work. In OctaMED this folder is called OctaMED:

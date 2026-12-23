@@ -1,0 +1,78 @@
+name: Build OctaMED launcher for MPC Live III
+
+# Builds the Amiga emulator for 64-bit ARM and packages it as an MPC launcher.
+# A release is published when mpc/VERSION holds a version that has no release yet (v0.x: pre-release).
+# Kickstart ROMs, Workbench and OctaMED are never included: users bring their own.
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04-arm
+    # glibc 2.36, older than the MPC's 2.39; AWS mirror because Docker Hub rate-limits shared runners
+    container: public.ecr.aws/docker/library/debian:bookworm
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+    permissions:
+      contents: write
+    steps:
+      - name: Install build tools
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends build-essential git ca-certificates cmake pkg-config file binutils \
+            libasound2-dev libdrm-dev libgbm-dev libegl-dev libgles-dev libudev-dev zlib1g-dev libpng-dev libflac-dev nlohmann-json3-dev
+          git config --global --add safe.directory '*'
+      - uses: actions/checkout@v4
+      - name: Build
+        run: |
+          set -o pipefail
+          bash ci/build.sh "$RUNNER_TEMP/pkg" 2>&1 | tee build-log.txt
+      - name: Start it (no ROM, then the free AROS ROM)
+        run: |
+          set -o pipefail
+          bash ci/smoke-test.sh "$RUNNER_TEMP/pkg" "$RUNNER_TEMP/pkg-aros" 2>&1 | tee -a build-log.txt
+      - name: Put the log on the ci-results branch
+        if: always()
+        run: |
+          mkdir /tmp/r && cp build-log.txt /tmp/r/ && cd /tmp/r && git init -q -b ci-results
+          git config user.name github-actions && git config user.email github-actions@users.noreply.github.com
+          git add . && git commit -qm "Log of ${GITHUB_SHA} (${{ job.status }})"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}" ci-results
+      - uses: actions/upload-artifact@v4
+        with:
+          name: OctaMED-MPC-Launcher
+          path: ${{ runner.temp }}/pkg
+
+  release:
+    needs: build
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: src
+      - uses: actions/download-artifact@v4
+        with:
+          name: OctaMED-MPC-Launcher
+          path: pkg
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag=$(tr -d ' \r\n' < src/mpc/VERSION)
+          if gh release view "$tag" -R "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            echo "Release $tag exists; change mpc/VERSION to publish a new one."; exit 0
+          fi
+          chmod 755 pkg/Launchers/OctaMED/run.sh pkg/Launchers/OctaMED/bin/*
+          zip="OctaMED-MPC-Live-III-$tag.zip"
+          (cd pkg && zip -qr "../$zip" Launchers OctaMED)
+          case "$tag" in v0.*) pre=--prerelease ;; *) pre= ;; esac
+          gh release create "$tag" "$zip" -R "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" $pre \
+            --title "OctaMED for MPC Live III $tag" --notes-file src/mpc/RELEASE_NOTES.md
