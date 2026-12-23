@@ -1,7 +1,8 @@
 # OctaMED for the Akai MPC Live III
 
 Runs OctaMED v4 full screen on the MPC Live III (MPC 3.11 or later, 64-bit), inside an emulated Amiga 1200, with touch,
-an on-screen Amiga keyboard, and the MPC's pads and buttons. **v0.1: tested on a PC, not yet on an MPC.**
+an on-screen Amiga keyboard, and the MPC's pads and buttons. v0.1 was confirmed on an MPC Live III (picture, touch, pads,
+buttons, sound, loading and saving); the disk menu is new in v0.2.
 
 You need two files of your own. They are not included, here or in the releases:
 
@@ -44,11 +45,16 @@ Inside OctaMED the folder is called `OctaMED:`.
 | Step 1-10 | FILES, PLAY, INSTR, BLOCK, EDIT, MISC, VOL, MIDI, TRANS, RANGE panel | |
 | Step 11-15 | First line, 1/4, 1/2, 3/4, last line | |
 | Step 16 | Highlight line | |
-| LOAD, SAVE | FILES panel | |
+| LOAD | FILES panel | Disk menu |
+| SAVE | FILES panel | |
 | COPY, DELETE / ERASE | Copy track, delete note | |
 
 On the on-screen keyboard Shift, Ctrl, Alt and Amiga stay down for the next key. Fn gives F1-F10, Help and the numeric
 keypad (KP). OctaMED's yes/no questions at the top of the screen want Y or N.
+
+**Disks:** put floppy disk images (`.adf`, `.adz`, `.dms`) in `OctaMED/Disks`. SHIFT + LOAD, or Disk on the on-screen keyboard,
+lists them; tap one to put it in the drive, wait for "Disk ready", then choose `DF0:` in OctaMED's FILES panel. If the Amiga asks for a
+disk by name, insert that one the same way. Saving to `DF0:` changes the image file.
 
 **MIDI:** the Amiga's serial MIDI port is connected to the DIN ports and to USB MIDI devices, in and out. Switch MIDI on in
 OctaMED's MIDI panel. While it is off, a MIDI keyboard plays OctaMED's notes like the pads do.

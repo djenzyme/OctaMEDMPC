@@ -8,7 +8,8 @@
 # On the SD card:
 #   Launchers/OctaMED/   this folder
 #   OctaMED/             the Amiga's drive. Put your Kickstart 3.1 (A1200) ROM and your OctaMED v4 disk
-#                        image (.adf) here; the disk is unpacked on the first start. Songs/ and Samples/ too.
+#                        image (.adf) here; the disk is unpacked on the first start. Songs/, Samples/ and
+#                        Disks/ (floppy disk images, see SHIFT + LOAD) too.
 
 # ---- settings -----------------------------------------------------------------------------------
 ROTATION=270        # 270 = landscape the right way up on the MPC Live III
@@ -53,7 +54,7 @@ trap 'exit 1' INT TERM HUP
 
 # the card is mounted noexec: run from RAM
 rm -rf "$T"
-mkdir -p "$T/home" "$T/boot/s" "$T/conf" "$A/Songs" "$A/Samples"
+mkdir -p "$T/home" "$T/boot/s" "$T/conf" "$A/Songs" "$A/Samples" "$A/Disks"
 cp -r "$D/bin" "$D/lib" "$D/data" "$T/" || { echo "copy to /tmp failed"; exit 1; }
 chmod 755 "$T/bin/"*
 
@@ -115,8 +116,9 @@ cpu_compatible=false
 cycle_exact=false
 chipmem_size=4
 fastmem_size=8
-nr_floppies=0
-floppy0type=-1
+nr_floppies=1
+floppy0type=0
+floppy_speed=0
 floppy1type=-1
 ntsc=false
 sound_output=exact
@@ -141,7 +143,7 @@ filesystem2=rw,DH1:OctaMED:$A,-128
 EOF
 
 export AMIBERRY_DATA_DIR="$T/data/" MPC_FONT="$T/data/AmigaTopaz.ttf"
-export MPC_ROTATION="$ROTATION" MPC_PAD_MIDI="$PAD_MIDI"
+export MPC_ROTATION="$ROTATION" MPC_PAD_MIDI="$PAD_MIDI" MPC_DISKS="$A/Disks" MPC_DISKS2="$A"
 stop_mpc
 cd "$T"
 if [ "$LOGS" = 1 ]; then L=--log; else L=; fi

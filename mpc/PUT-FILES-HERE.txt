@@ -4,4 +4,4 @@ Copy these two files of your own into this folder:
 2. OctaMED v4 disk image, any name ending in .adf
 
 The launcher picks the right ROM if there are several, and unpacks the disk here the first time.
-Songs/ and Samples/ are for your own work. In OctaMED this folder is called OctaMED:
+Songs/ and Samples/ are for your own work, Disks/ for more floppy disk images (SHIFT + LOAD). In OctaMED this folder is called OctaMED:

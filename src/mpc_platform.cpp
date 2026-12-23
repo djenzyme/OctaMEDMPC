@@ -5,6 +5,7 @@
  *   MPC_ROTATION    0, 90 or 270 (default 270 when the screen is taller than wide, else 0)
  *   MPC_CROP        x,y,w,h of the Amiga screen in the picture buffer (default 72,17,640,256)
  *   MPC_PAD_MIDI    1 = pads go to OctaMED as MIDI notes (with velocity) while its MIDI is on
+ *   MPC_DISKS       folder with floppy disk images; MPC_DISKS2: another one
  *   MPC_FONT        TTF font for the on-screen keyboard
  *   MPC_SHOTS       debug: directory for BMP files of what the user sees
  *   MPC_TEST        debug: file with timed test steps (see runTest)
@@ -16,10 +17,13 @@
 #include "inputdevice.h"
 #include "keyboard.h"
 #include "uae.h"
+#include "disk.h"
+#include "gui.h"
 #include "../midi.h"
 #include "mpc_platform.h"
 
 #include <SDL_ttf.h>
+#include <algorithm>
 #include <atomic>
 #include <cmath>
 #include <deque>
@@ -165,6 +169,89 @@ static void fill(const SDL_Rect& r, int R, int G, int B, int A = 255)
 
 static void drawKeyboard();
 
+// ------------------------------------------------------------------------------------------------
+// Disk menu: what is in the Amiga's floppy drive DF0:
+// ------------------------------------------------------------------------------------------------
+
+struct Disk { std::string name, path; };
+static std::vector<Disk> disks;
+static bool diskMenu = false;
+static size_t diskPage = 0;
+static const size_t DISK_ROWS = 8;
+static SDL_Rect diskBox, diskRow[DISK_ROWS], diskButton[4];	// Eject, Previous, Next, Close
+
+static void openDiskMenu()
+{
+	disks.clear();
+	for (const char* var : { "MPC_DISKS", "MPC_DISKS2" })
+	{
+		const char* folder = getenv(var);
+		DIR* d = folder ? opendir(folder) : nullptr;
+		while (const dirent* e = d ? readdir(d) : nullptr)
+		{
+			const std::string n = e->d_name;
+			const char* ext = strrchr(e->d_name, '.');
+			if (n[0] != '.' && ext && (!strcasecmp(ext, ".adf") || !strcasecmp(ext, ".adz") || !strcasecmp(ext, ".dms")))
+				disks.push_back({ n.substr(0, n.size() - 4), std::string(folder) + "/" + n });
+		}
+		if (d)
+			closedir(d);
+	}
+	std::sort(disks.begin(), disks.end(), [](const Disk& a, const Disk& b) { return strcasecmp(a.name.c_str(), b.name.c_str()) < 0; });
+	const std::string in = currprefs.floppyslots[0].df;
+	diskPage = 0;
+	for (size_t i = 0; i < disks.size(); i++)
+		if (disks[i].path == in)
+			diskPage = i / DISK_ROWS;
+	diskMenu = true;
+}
+
+static void drawDiskMenu()
+{
+	const SDL_Color white = { 255, 255, 255, 255 }, black = { 16, 16, 16, 255 };
+	const std::string in = currprefs.floppyslots[0].df;
+	diskBox = { LW / 2 - 480, LH / 2 - 350, 960, 700 };
+	fill({ 0, 0, LW, LH }, 0, 0, 0, 150);
+	fill({ diskBox.x - 4, diskBox.y - 4, diskBox.w + 8, diskBox.h + 8 }, 0xF0, 0xB0, 0x40);
+	fill(diskBox, 0x20, 0x28, 0x38);
+	drawText("Disk in DF0:", LW / 2, diskBox.y + 40, 32, white);
+	if (disks.empty())
+	{
+		drawText("No disks found.", LW / 2, diskBox.y + 280, 32, white);
+		drawText("Copy .adf files to OctaMED/Disks on the SD card.", LW / 2, diskBox.y + 330, 24, white);
+	}
+	for (size_t i = 0; i < DISK_ROWS; i++)
+	{
+		diskRow[i] = {};
+		const size_t n = diskPage * DISK_ROWS + i;
+		if (n >= disks.size())
+			continue;
+		diskRow[i] = { diskBox.x + 30, diskBox.y + 80 + static_cast<int>(i) * 64, diskBox.w - 60, 58 };
+		const bool on = disks[n].path == in;
+		on ? fill(diskRow[i], 0xF0, 0xB0, 0x40) : fill(diskRow[i], 0x34, 0x40, 0x58);
+		std::string t = disks[n].name;
+		if (t.size() > 68)	// cut whole UTF-8 characters
+		{
+			size_t cut = 66;
+			while (cut && (t[cut] & 0xC0) == 0x80)
+				cut--;
+			t = t.substr(0, cut) + "..";
+		}
+		drawText(t, LW / 2, diskRow[i].y + 29, 24, on ? black : white);
+	}
+	static const char* labels[4] = { "Eject", "Previous", "Next", "Close" };
+	for (int i = 0; i < 4; i++)
+	{
+		const bool use = i == 0 ? !in.empty() : i == 1 ? diskPage > 0 : i == 2 ? (diskPage + 1) * DISK_ROWS < disks.size() : true;
+		diskButton[i] = {};
+		if (!use)
+			continue;
+		diskButton[i] = { diskBox.x + 30 + i * 228, diskBox.y + 610, 216, 70 };
+		fill(diskButton[i], 0x4C, 0x5C, 0x7C);
+		drawText(labels[i], diskButton[i].x + 108, diskButton[i].y + 35, 24, white);
+	}
+}
+
 static void setup(SDL_Window* window, SDL_Renderer* r)
 {
 	renderer = r;
@@ -258,6 +345,8 @@ void present(SDL_Window* window, SDL_Renderer* r, SDL_Texture* amiga, int width,
 		drawText("Quit", quitYes.x + 160, quitYes.y + 50, 32, white);
 		drawText("Go back", quitNo.x + 160, quitNo.y + 50, 32, white);
 	}
+	else if (diskMenu)
+		drawDiskMenu();
 	else if (!message.empty() && static_cast<Sint32>(messageUntil - SDL_GetTicks()) > 0)
 	{
 		const int tw = static_cast<int>(message.size()) * 24 + 60;
@@ -308,6 +397,65 @@ static bool inside(const SDL_Rect& r, float X, float Y)
 	return X >= r.x && Y >= r.y && X < r.x + r.w && Y < r.y + r.h;
 }
 
+// Taking a disk out while the Amiga uses it upsets AmigaDOS ("You MUST replace volume ..."): wait until the drive
+// has been still for a second. It then takes the Amiga about two seconds to see the new disk.
+static std::string nextDisk;
+static int diskStep = 0;		// 1 = waiting for the drive, 2 = waiting for the Amiga
+static Uint32 driveBusy = 0;
+
+static void changeDisk(const std::string& path)
+{
+	nextDisk = path;
+	diskStep = 1;
+}
+
+static void tickDisk()
+{
+	const Uint32 now = SDL_GetTicks();
+	if (gui_data.drives[0].drive_motor || gui_data.drives[0].drive_writing)
+		driveBusy = now;
+	if (!diskStep)
+		return;
+	say(diskStep == 1 ? "Drive busy ..." : "Changing disk ...");
+	static Uint32 inserted = 0;
+	if (diskStep == 1 && now - driveBusy > 1000)
+	{
+		if (nextDisk.empty())
+			disk_eject(0);
+		else
+			disk_insert(0, nextDisk.c_str());
+		inserted = now;
+		diskStep = 2;
+	}
+	else if (diskStep == 2 && (nextDisk.empty() || (now - inserted > 2500 && now - driveBusy > 1000)))
+	{
+		diskStep = 0;
+		say(nextDisk.empty() ? "Disk ejected" : "Disk ready in DF0:");
+	}
+}
+
+static void touchDiskMenu(float X, float Y)
+{
+	for (size_t i = 0; i < DISK_ROWS; i++)
+		if (inside(diskRow[i], X, Y) && diskPage * DISK_ROWS + i < disks.size())
+		{
+			changeDisk(disks[diskPage * DISK_ROWS + i].path);
+			diskMenu = false;
+			return;
+		}
+	if (inside(diskButton[0], X, Y))
+	{
+		changeDisk("");
+		diskMenu = false;
+	}
+	else if (inside(diskButton[1], X, Y))
+		diskPage--;
+	else if (inside(diskButton[2], X, Y))
+		diskPage++;
+	else if (inside(diskButton[3], X, Y) || !inside(diskBox, X, Y))
+		diskMenu = false;
+}
+
 // ------------------------------------------------------------------------------------------------
 // On-screen Amiga keyboard. Shift, Ctrl, Alt and Amiga stay down for the next key or touch.
 // Fn: F1-F10 and the numeric keypad. AmigaOS repeats a held key by itself.
@@ -320,7 +468,7 @@ struct Key
 	int mod;		// Mods, or one of the below
 	SDL_Rect rect;
 };
-enum { FN = 256, HIDE = 512 };
+enum { FN = 256, HIDE = 512, DISK = 1024 };
 #define C1(l, s, c) { l, s, c, 1.0f, nullptr, 0, 0, {} }
 #define CF(l, s, c, fl, fc) { l, s, c, 1.0f, fl, fc, 0, {} }
 #define K(l, c, u) { l, nullptr, c, u, nullptr, 0, 0, {} }
@@ -343,7 +491,7 @@ static std::vector<std::vector<Key>> rows = {
 	  CF("/", "?", AK_SLASH, "KP.", AK_NPDEL), K("Up", AK_UP, 1.0f), K("Del", AK_DEL, 1.75f) },
 	{ M("Fn", FN, 1.25f), M("Alt", ALT, 1.25f), M("Amiga", AMIGA, 1.5f), C1("`", "~", AK_BACKQUOTE),
 	  { "Space", nullptr, AK_SPC, 5.0f, "KP0", AK_NP0, 0, {} },
-	  K("Left", AK_LF, 1.0f), K("Down", AK_DN, 1.0f), K("Right", AK_RT, 1.0f), M("Hide", HIDE, 2.0f) } };
+	  K("Left", AK_LF, 1.0f), K("Down", AK_DN, 1.0f), K("Right", AK_RT, 1.0f), M("Disk", DISK, 1.0f), M("Hide", HIDE, 1.0f) } };
 
 static int latched = 0;			// Mods | FN
 static Key* pressed = nullptr;
@@ -424,6 +572,11 @@ static void keyboardDown(float X, float Y)
 	if (!hit)
 		return;
 	keyboardDirty = true;
+	if (hit->mod == DISK)
+	{
+		openDiskMenu();
+		return;
+	}
 	if (hit->mod == HIDE)
 	{
 		showKeyboard(false);
@@ -517,6 +670,12 @@ static void fingerDown(SDL_FingerID id, float X, float Y)
 			quitNow();
 		else if (inside(quitNo, X, Y))
 			quitDialog = false;
+		touchState = T_WAIT;
+		return;
+	}
+	if (diskMenu)
+	{
+		touchDiskMenu(X, Y);
 		touchState = T_WAIT;
 		return;
 	}
@@ -707,7 +866,9 @@ static void mpcButton(int note, bool on)
 	case 0x39: tapKey(AK_DN); break;
 	case 0x42: tapKey(AK_RT); break;
 	case 0x3A: tapKey(AK_RET); break;								// wheel press: hold symbol / OK
-	case 0x29: case 0x32: tapKey(AK_F1, CTRL); say("FILES"); break;	// LOAD, SAVE: files panel
+	case 0x29: if (shift) { diskMenu ? void(diskMenu = false) : openDiskMenu(); break; }	// LOAD (SHIFT: disk menu)
+		// fall through
+	case 0x32: tapKey(AK_F1, CTRL); say("FILES"); break;	// LOAD, SAVE: files panel
 	case 0x7A: tapKey(AK_C, AMIGA); break;							// COPY: copy track
 	case 0x09: case 0x7C: tapKey(AK_DEL); break;					// ERASE, DELETE
 	case 0x6B: tapKey(AK_TAB); break;								// step 16: highlight line
@@ -1034,7 +1195,7 @@ bool handle_event(const SDL_Event& e)
 	case SDL_MOUSEBUTTONUP:
 		if (e.button.which == SDL_TOUCH_MOUSEID)
 			return true;
-		if (quitDialog || (keyboardVisible && mouseY >= LH - KH))
+		if (quitDialog || diskMenu || (keyboardVisible && mouseY >= LH - KH))
 		{
 			if (e.type == SDL_MOUSEBUTTONDOWN)
 				fingerDown(-1, mouseX, mouseY);
@@ -1070,6 +1231,7 @@ bool handle_event(const SDL_Event& e)
 void tick()
 {
 	runTest();
+	tickDisk();
 	const Uint32 now = SDL_GetTicks();
 	if (touchState == T_PENDING && now - downTime >= PRESS_DELAY)
 		sendPress();

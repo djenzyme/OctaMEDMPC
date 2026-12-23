@@ -1,9 +1,7 @@
-First test version. Tested on a PC, **not yet on an MPC**.
+New: a floppy drive (DF0:) and a disk menu.
 
-1. Unzip to the top of the SD card.
-2. Copy your own Kickstart 3.1 (A1200) ROM and OctaMED v4 `.adf` into the `OctaMED` folder on the card.
-3. Save your MPC project, then start OCTAMED from the Launchers page.
+- Copy your disk images (`.adf`, `.adz`, `.dms`) to `OctaMED/Disks` on the SD card.
+- SHIFT + LOAD, or Disk on the on-screen keyboard, lists them. Tap one, wait for "Disk ready", then choose `DF0:` in the FILES panel.
 
-Quit: hold STOP for 1 s, then Quit. No ROM, Workbench or OctaMED files are included.
-
-If something goes wrong, the files in `Launchers/OctaMED/logs/` say why.
+Update: unzip over the old version. Your songs, ROM and OctaMED files stay as they are.
+New here: see the README. You need your own Kickstart 3.1 (A1200) ROM and OctaMED v4 disk image; none are included.
